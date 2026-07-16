@@ -21,9 +21,9 @@ jobs:
       - name: Setup Chrome and ChromeDriver
         uses: browser-actions/setup-chrome@v1
         with:
-          chrome-version: '148'
+          chrome-version: '150'
           install-chromedriver: true
-          chromedriver-version: '148'
+          chromedriver-version: '150'
           cache: false  # Disable caching to ensure fresh installation
 
       - name: Install dependencies
