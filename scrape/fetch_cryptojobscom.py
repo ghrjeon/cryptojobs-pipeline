@@ -1,6 +1,5 @@
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
-from webdriver_manager.chrome import ChromeDriverManager
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -43,19 +42,21 @@ class CryptoJobsComFetcher:
             self.logger.info(f"Chrome version: {chrome_version}")
             
             try:
-                # Check if we're in GitHub Actions environment
-                if 'GITHUB_ACTIONS' in os.environ:
-                    # Use ChromeDriver installed by the GitHub Action
-                    self.logger.info("Running in GitHub Actions, using pre-installed ChromeDriver")
-                    service = Service('chromedriver')
+                # Drive the same Chrome the CI step installed, when it tells us where it is
+                chrome_binary = os.environ.get('CHROME_BINARY')
+                if chrome_binary:
+                    self.logger.info(f"Using Chrome binary: {chrome_binary}")
+                    options.binary_location = chrome_binary
+
+                # Use the matching ChromeDriver if one was provided, otherwise let
+                # Selenium Manager fetch a driver matching the installed Chrome
+                chromedriver_path = os.environ.get('CHROMEDRIVER_PATH')
+                if chromedriver_path:
+                    self.logger.info(f"Using ChromeDriver: {chromedriver_path}")
+                    service = Service(chromedriver_path)
                 else:
-                    # Local development - install specific ChromeDriver version
-                    if os.path.exists("/usr/local/bin/chromedriver"):
-                        self.logger.info("Removing old ChromeDriver")
-                        os.system("rm /usr/local/bin/chromedriver")
-                    
-                    self.logger.info("Installing specific ChromeDriver version")
-                    service = Service(ChromeDriverManager(version='150').install())
+                    self.logger.info("Letting Selenium Manager resolve ChromeDriver")
+                    service = Service()
                 
                 self.logger.info("ChromeDriver setup completed")
                 
@@ -73,8 +74,13 @@ class CryptoJobsComFetcher:
     def get_chrome_version(self) -> str:
         """Get the installed Chrome version"""
         try:
+            # Path handed to us by the CI setup step
+            chrome_binary = os.environ.get('CHROME_BINARY')
+            if chrome_binary and os.path.exists(chrome_binary):
+                output = subprocess.check_output([chrome_binary, "--version"]).decode()
+                return output.strip().split()[-1]
             # macOS
-            if os.path.exists("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"):
+            elif os.path.exists("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"):
                 output = subprocess.check_output([
                     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
                     "--version"

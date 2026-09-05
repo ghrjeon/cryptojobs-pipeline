@@ -19,12 +19,24 @@ jobs:
           python-version: '3.9'
           
       - name: Setup Chrome and ChromeDriver
+        id: setup-chrome
         uses: browser-actions/setup-chrome@v1
         with:
-          chrome-version: '150'
+          chrome-version: stable
           install-chromedriver: true
-          chromedriver-version: '150'
-          cache: false  # Disable caching to ensure fresh installation
+
+      - name: Export and verify Chrome paths
+        run: |
+          CHROME='${{ steps.setup-chrome.outputs.chrome-path }}'
+          DRIVER='${{ steps.setup-chrome.outputs.chromedriver-path }}'
+          if [ -z "$CHROME" ] || [ -z "$DRIVER" ]; then
+            echo "setup-chrome did not report both paths (chrome='$CHROME' driver='$DRIVER')"
+            exit 1
+          fi
+          "$CHROME" --version
+          "$DRIVER" --version
+          echo "CHROME_BINARY=$CHROME" >> $GITHUB_ENV
+          echo "CHROMEDRIVER_PATH=$DRIVER" >> $GITHUB_ENV
 
       - name: Install dependencies
         run: |
