@@ -103,6 +103,7 @@ class CryptoJobsComFetcher:
         """
         all_jobs = []
         jobs_per_page = []  # Track jobs found on each page
+        empty_pages = 0  # Consecutive pages with no listings
         
         for page in range(1, max_pages + 1):
             url = f"https://www.cryptojobs.com/jobs?sort_by=posted_at&sort_order=desc&page={page}"
@@ -119,8 +120,12 @@ class CryptoJobsComFetcher:
                         EC.presence_of_all_elements_located((By.CLASS_NAME, "new-box"))
                     )
                     self.logger.info("Job listings loaded successfully")
-                except Exception as e:
-                    self.logger.error(f"Timeout waiting for job listings to load: {e}")
+                except Exception:
+                    self.logger.info(f"No listings on page {page} - assuming end of results")
+                    empty_pages += 1
+                    if empty_pages >= 2:
+                        self.logger.info(f"Stopping after page {page}, {len(all_jobs)} jobs collected")
+                        break
                     continue
                 
                 # Let the page fully render
@@ -133,8 +138,14 @@ class CryptoJobsComFetcher:
                 self.logger.info(f"Found {len(job_elements)} job elements on page {page}")
                 
                 if not job_elements:
-                    self.logger.warning(f"No jobs found on page {page}, but continuing to next page")
+                    self.logger.info(f"No listings on page {page} - assuming end of results")
+                    empty_pages += 1
+                    if empty_pages >= 2:
+                        self.logger.info(f"Stopping after page {page}, {len(all_jobs)} jobs collected")
+                        break
                     continue
+                
+                empty_pages = 0
                 
                 for job in job_elements:
                     try:
