@@ -13,7 +13,9 @@ logger = logging.getLogger(__name__)
 max_pages = 20
 
 # Define job sources
-job_sources = ["web3career", "cryptojobscom"]  
+# cryptojobscom removed 2026-09-06: the board went dormant (last new posting
+# July 2026, 5 stale listings). Re-add here to resume scraping it.
+job_sources = ["web3career"]
 
 # Create the list of scripts to run with arguments
 python_scripts = []

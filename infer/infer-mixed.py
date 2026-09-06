@@ -20,25 +20,29 @@ supabase: Client = create_client(supabaseUrl, supabaseKey)
 aiClient= OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
 
 
-job_sources = ["web3career", "cryptojobscom"]  
+job_sources = ["web3career"]
 
 def main():
 
     # Get job data from supabase
-    df1 = get_job_latest_data(job_sources[0])
-    df2 = get_job_latest_data(job_sources[1])
+    dfs = [get_job_latest_data(source) for source in job_sources]
+    for source, df in zip(job_sources, dfs):
+        print(f"\n{source} size:", len(df))
 
-    # df1.to_csv('df1.csv', index=False)
-    # df2.to_csv('df2.csv', index=False)
-    print("\nDataset 1 size:", len(df1))
-    print("Dataset 2 size:", len(df2))
-
-    if df1.empty and df2.empty:
-        print("Both datasets empty — nothing to process")
+    if all(df.empty for df in dfs):
+        print("All datasets empty — nothing to process")
         return pd.DataFrame()
 
-    # Calculate job similarity
-    combined_df = calculate_job_similarity(df1, df2)
+    # Cross-source dedup is pairwise, so it only applies with more than one source
+    if len(dfs) == 1:
+        combined_df = dfs[0].reset_index(drop=True)
+    else:
+        if len(dfs) > 2:
+            print(f"WARNING: dedup only covers {job_sources[0]} and {job_sources[1]}; "
+                  f"{', '.join(job_sources[2:])} appended without cross-source dedup")
+        combined_df = calculate_job_similarity(dfs[0], dfs[1])
+        if len(dfs) > 2:
+            combined_df = pd.concat([combined_df] + dfs[2:]).reset_index(drop=True)
     print("\nFinal combined dataset size:", len(combined_df))
 
     # Infer job function
