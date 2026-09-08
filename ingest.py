@@ -36,6 +36,14 @@ for source in job_sources:
         "critical": True  
     })
 
+# Fetch full descriptions for jobs the clean step just upserted.
+# Not critical: a description failure must not sink the scrape or inference.
+python_scripts.append({
+        "script": "scrape/fetch_descriptions.py",
+        "args": ["--days", "45", "--limit", "400"],
+        "critical": False
+    })
+
 # Add all infer scripts with no arguments
 python_scripts.append({
         "script": f"infer/infer-mixed.py",
