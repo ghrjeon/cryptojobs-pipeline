@@ -117,36 +117,38 @@ def build_record(job: Dict, posting: Dict) -> Dict:
     }
 
 
+def paginate(build_query, page_size: int = 1000) -> List[Dict]:
+    """Page through a PostgREST table.
+
+    range() is end-exclusive in postgrest 0.10.x (what supabase 1.0.3 pins, and
+    so what CI installs) but end-inclusive in 2.x, so a page is 999 rows on one
+    and 1000 on the other. Advance by the rows actually returned and stop on an
+    empty page rather than comparing against an assumed page size, which would
+    silently truncate on whichever version disagrees.
+    """
+    rows, start = [], 0
+    while True:
+        data = build_query().range(start, start + page_size - 1).execute().data
+        if not data:
+            break
+        rows.extend(data)
+        start += len(data)
+    return rows
+
+
 def get_pending_jobs(days: int, limit: int) -> List[Dict]:
     """Jobs ingested within the window that have no job_descriptions row yet."""
     cutoff = (datetime.now() - timedelta(days=days)).strftime('%Y-%m-%d')
 
-    jobs, start = [], 0
-    while True:
-        response = (
-            supabase.table('web3career')
-            .select('job_id,job_url,title,source')
-            .gte('ingestion_date', cutoff)
-            .range(start, start + 999)
-            .execute()
-        )
-        jobs.extend(response.data)
-        if len(response.data) < 1000:
-            break
-        start += 1000
+    jobs = paginate(lambda: (
+        supabase.table('web3career')
+        .select('job_id,job_url,title,source')
+        .gte('ingestion_date', cutoff)
+    ))
 
-    done, start = set(), 0
-    while True:
-        response = (
-            supabase.table('job_descriptions')
-            .select('job_id')
-            .range(start, start + 999)
-            .execute()
-        )
-        done.update(row['job_id'] for row in response.data)
-        if len(response.data) < 1000:
-            break
-        start += 1000
+    done = {row['job_id'] for row in paginate(lambda: (
+        supabase.table('job_descriptions').select('job_id')
+    ))}
 
     logger.info(f"{len(jobs)} jobs since {cutoff}, {len(done)} already stored")
 
