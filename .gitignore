@@ -41,3 +41,5 @@ chromedriver*
 *.json
 *.sqlite
 *.db 
+# Local database backups (backup_db.py)
+backups/
