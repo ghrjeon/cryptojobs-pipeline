@@ -9,6 +9,7 @@ import logging
 from typing import Dict, List
 import os
 import subprocess
+import sys
 from datetime import datetime
 from dotenv import load_dotenv
 from supabase import create_client, Client
@@ -274,14 +275,17 @@ def main():
             response = supabase.storage.from_('jobs-raw').upload(
                 filename, 
                 jobs_json, 
-                {'upsert': 'true'}
+                {'x-upsert': 'true'}  # overwrite when re-run on the same day
             )
             fetcher.logger.info(f"Successfully uploaded data to Supabase storage: {response}")
         except Exception as upload_error:
+            # Fail the run: otherwise the clean step silently reprocesses a stale file
             fetcher.logger.error(f"Error uploading to Supabase: {upload_error}")
+            sys.exit(1)
 
     except Exception as e:
         fetcher.logger.error(f"Error fetching jobs: {e}")
+        sys.exit(1)
     finally:
         fetcher.cleanup()
 
