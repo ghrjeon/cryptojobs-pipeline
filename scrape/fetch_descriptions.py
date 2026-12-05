@@ -10,6 +10,7 @@ one request per newly seen job.
 """
 import argparse
 import asyncio
+import html
 import json
 import logging
 import os
@@ -98,7 +99,7 @@ def build_record(job: Dict, posting: Dict) -> Dict:
         'job_id': job['job_id'],
         'job_url': job['job_url'],
         'source': job.get('source') or 'web3.career',
-        'title': _text(posting.get('title')) or job.get('title'),
+        'title': html.unescape(_text(posting.get('title')) or job.get('title') or '') or None,
         'description': _text(posting.get('description')),
         'employment_type': _text(posting.get('employmentType')),
         'work_hours': _text(posting.get('workHours')),

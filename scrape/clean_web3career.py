@@ -1,3 +1,4 @@
+import html
 import json
 import pandas as pd
 import os
@@ -51,6 +52,9 @@ def clean_salary_columns(df):
 def clean_job_data(df):
     df = clean_skills(df)
     df = clean_salary_columns(df)
+    # The site serves names with HTML entities, e.g. 'Caleb &amp; Brown'
+    df['title'] = df['title'].map(html.unescape, na_action='ignore')
+    df['company'] = df['company'].map(html.unescape, na_action='ignore')
     df['title'] = df['title'].str.replace('"', '', regex=False)
     df['title'] = df['title'].str.replace("'", '', regex=False)
 

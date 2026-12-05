@@ -97,6 +97,16 @@ def main():
             combined_df = pd.concat([combined_df] + dfs[2:]).reset_index(drop=True)
     print("\nFinal combined dataset size:", len(combined_df))
 
+    # Keep the first posting of each job: the site re-bumps listings with a new
+    # posted date, which would otherwise store the same job again under a new my_id
+    existing = get_existing_job_keys("jobs_clean")
+    is_new = [(s, i) not in existing for s, i in zip(combined_df['source'], combined_df['job_id'])]
+    combined_df = combined_df[is_new].reset_index(drop=True)
+    print("New jobs not yet in jobs_clean:", len(combined_df))
+    if combined_df.empty:
+        print("No new jobs to process")
+        return combined_df
+
     # Infer job function
     combined_df = infer_job_function(combined_df)
     print("Job functions inferred")
@@ -437,6 +447,24 @@ def upload_to_supabase(df, table_name: str):
         print(f"  Uploaded batch {i // BATCH_SIZE + 1} ({len(batch)} records)")
 
     return None
+
+def get_existing_job_keys(table_name: str) -> set:
+    """(source, job_id) of every job already stored in the given table."""
+    keys, offset = set(), 0
+    while True:
+        data = (
+            supabase.table(table_name)
+            .select('source,job_id')
+            .order('my_id')
+            .range(offset, offset + 999)
+            .execute()
+            .data
+        )
+        if not data:
+            break
+        keys.update((row['source'], row['job_id']) for row in data)
+        offset += len(data)
+    return keys
 
 def get_job_latest_data(table_name: str) -> pd.DataFrame:
     thirty_days_ago = (pd.Timestamp.now() - pd.Timedelta(days=30)).strftime('%Y-%m-%d')
