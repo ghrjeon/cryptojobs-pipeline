@@ -1,3 +1,4 @@
+import argparse
 import os
 import sys
 import subprocess
@@ -10,7 +11,11 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-max_pages = 20
+# Pages of listings to scrape per source. The daily run only needs the newest
+# pages; pass a larger --max_pages to backfill after an outage.
+parser = argparse.ArgumentParser(description='Run the job ingest pipeline')
+parser.add_argument('--max_pages', type=int, default=20, help='Maximum number of listing pages to fetch per source')
+max_pages = parser.parse_args().max_pages
 
 # Define job sources
 # cryptojobscom removed 2026-09-06: the board went dormant (last new posting

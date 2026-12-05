@@ -5,6 +5,10 @@ on:
     # Run at 6 PM EST (22:00 UTC, as EST is UTC-5 without daylight saving)
     - cron: '0 22 * * *'
   workflow_dispatch:  # Allows manual triggering
+    inputs:
+      max_pages:
+        description: 'Listing pages to scrape (raise to backfill after an outage)'
+        default: '20'
 
 jobs:
   scrape-infer-jobs:
@@ -50,7 +54,9 @@ jobs:
           echo "OPENAI_API_KEY=${{ secrets.OPENAI_API_KEY }}" >> .env
       
       - name: Run job ingest pipeline
-        run: python ingest.py
+        run: python ingest.py --max_pages "$MAX_PAGES"
+        env:
+          MAX_PAGES: ${{ inputs.max_pages || '20' }}
       
       - name: Commit and push changes
         run: |

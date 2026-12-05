@@ -440,13 +440,23 @@ def upload_to_supabase(df, table_name: str):
 
 def get_job_latest_data(table_name: str) -> pd.DataFrame:
     thirty_days_ago = (pd.Timestamp.now() - pd.Timedelta(days=30)).strftime('%Y-%m-%d')
-    response = (
-        supabase.table(table_name)
-        .select('*')
-        .gte('ingestion_date', thirty_days_ago)  
-        .execute()
-    )
-    df = pd.DataFrame(response.data)
+    # Page through the results: a single request is capped at 1000 rows, which
+    # a backfill batch can exceed. Advance by the rows actually returned.
+    rows = []
+    while True:
+        data = (
+            supabase.table(table_name)
+            .select('*')
+            .gte('ingestion_date', thirty_days_ago)
+            .order('job_id')
+            .range(len(rows), len(rows) + 999)
+            .execute()
+            .data
+        )
+        if not data:
+            break
+        rows.extend(data)
+    df = pd.DataFrame(rows)
 
     if df.empty or 'ingestion_date' not in df.columns:
         print(f"No data found for {table_name}")
