@@ -22,6 +22,58 @@ aiClient= OpenAI(api_key=os.getenv('OPENAI_API_KEY'))
 
 job_sources = ["web3career"]
 
+JOB_FUNCTIONS = ['Engineering, Product, and Research', 'Business, Strategy, and Operations', 'Data and Analytics', 'Design, Art, and Creative']
+
+# Labeled titles from the fine-tuning training set, used as few-shot examples
+JOB_FUNCTION_EXAMPLES = [
+    ('Dark Web Cryptocurrency Analyst', 'Data and Analytics'),
+    ('Senior UI Designer', 'Design, Art, and Creative'),
+    ('Brand Designer', 'Design, Art, and Creative'),
+    ('Data Analyst Fraud Payments', 'Data and Analytics'),
+    ('Senior Product Security Engineer', 'Engineering, Product, and Research'),
+    ('Head of Growth - Performance', 'Business, Strategy, and Operations'),
+    ('Senior UI/UX Designer', 'Design, Art, and Creative'),
+    ('AI Filmmaker Fully Remote Worldwide', 'Design, Art, and Creative'),
+    ('Crypto Graphic Designer (Nigeria-Remote)', 'Design, Art, and Creative'),
+    ('Senior Key Account Manager', 'Business, Strategy, and Operations'),
+    ('Workce Management Analyst', 'Business, Strategy, and Operations'),
+    ('Head of Internal Audit', 'Business, Strategy, and Operations'),
+    ('Backend Crypto Engineer - L1', 'Engineering, Product, and Research'),
+    ('Art Director', 'Design, Art, and Creative'),
+    ('Smart Contract Backend Engineer (External)', 'Engineering, Product, and Research'),
+    ('Treasury manager', 'Business, Strategy, and Operations'),
+    ('Data Scientist II', 'Data and Analytics'),
+    ('Data Scientist, Compliance', 'Data and Analytics'),
+    ('Web3 Research Analyst', 'Data and Analytics'),
+    ('GotoMarket Lead APAC', 'Business, Strategy, and Operations'),
+    ('Principal Compliance Officer', 'Business, Strategy, and Operations'),
+    ('Senior Software Engineer Reference Data', 'Engineering, Product, and Research'),
+    ('Data Engineer Trading', 'Data and Analytics'),
+    ('Game UI/UX Designer', 'Design, Art, and Creative'),
+    ('Remote - Sales Development Representative (US)', 'Business, Strategy, and Operations'),
+    ('Engineering Manager', 'Engineering, Product, and Research'),
+    ('Senior R D Engineer WebSocket', 'Engineering, Product, and Research'),
+    ('Senior OnChain Data Analyst Engineer Crypto Native Hedge Fund', 'Data and Analytics'),
+    ('Exchange Ops Specialist', 'Business, Strategy, and Operations'),
+    ('Dune Wizard', 'Data and Analytics'),
+    ('Software Engineer III-DevOps', 'Engineering, Product, and Research'),
+    ('Data Scientist', 'Data and Analytics'),
+    ('Human Centred Designer', 'Design, Art, and Creative'),
+    ('Senior Art Director / Designer', 'Design, Art, and Creative'),
+    ('Business Analyst', 'Data and Analytics'),
+    ('Senior DevOps Engineer - Trading team', 'Engineering, Product, and Research'),
+    ('Frontend Engineer', 'Engineering, Product, and Research'),
+    ('Illustration Artist', 'Design, Art, and Creative'),
+    ('Senior DevRel Engineer', 'Engineering, Product, and Research'),
+    ('Senior Counsel Americas', 'Business, Strategy, and Operations'),
+]
+
+JOB_FUNCTION_PROMPT = (
+    "You classify Web3/blockchain job titles into exactly one job function. "
+    "Answer with only the category name, exactly as written:\n" + "\n".join(JOB_FUNCTIONS)
+    + "\n\nExamples:\n" + "\n".join(f"{title} -> {function}" for title, function in JOB_FUNCTION_EXAMPLES)
+)
+
 def main():
 
     # Get job data from supabase
@@ -298,18 +350,11 @@ def infer_job_function(df):
     print(f"Jobs to process with AI: {len(jobs_to_process)}")
 
     for index, row in jobs_to_process.iterrows():
-        # Clean the title 
-        title = row['title'].lower()
-        title = re.sub(r"\s*\(.*?\)", "", title).strip()
-        title = title.replace("(", "").replace(")", "").strip()
-        title = title.replace("/", "").strip()
-        title = title.split(",")[0]
-        title = title.split("-")[0]
-
         response = aiClient.chat.completions.create(
-            model="ft:gpt-3.5-turbo-0125:personal::BDiM7gWS",
+            model="gpt-5.4-mini",
             messages=[
-                {"role": "user", "content": f"Job Title: {title} \n\nJob Function:"}
+                {"role": "system", "content": JOB_FUNCTION_PROMPT},
+                {"role": "user", "content": f"Job Title: {row['title']}"}
             ]
         )
         jobs_to_process.loc[index, 'job_function'] = response.choices[0].message.content.strip()
@@ -318,8 +363,7 @@ def infer_job_function(df):
     df = pd.concat([df[df['job_function'] != "Unknown"], jobs_to_process]).reset_index(drop=True)
     print("Unknown:", len(df[df['job_function'] == "Unknown"]))
 
-    job_function_list = ['Engineering, Product, and Research', 'Business, Strategy, and Operations', 'Data and Analytics', 'Design, Art, and Creative']
-    df['job_function'] = df['job_function'].apply(lambda x: x if x in job_function_list else 'Unknown')
+    df['job_function'] = df['job_function'].apply(lambda x: x if x in JOB_FUNCTIONS else 'Unknown')
     # df = df[df['job_function'] != 'Unknown']
 
     return df
